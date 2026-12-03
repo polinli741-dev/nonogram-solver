@@ -11,10 +11,11 @@
 //      cell, with probing at every node.
 // The scored puzzles are planted random grids whose clues may admit more
 // than one solution; the checker accepts any grid that satisfies all clues.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
 
 const UNKNOWN = 0, FILLED = 1, EMPTY = 2;
-const DEADLINE = Date.now() + 54000;
+let DEADLINE = Date.now() + 54000;
 
 function parse(text) {
   const lines = text.split("\n");
@@ -264,18 +265,48 @@ class Solver {
   }
 }
 
-function main() {
-  const p = parse(readFileSync("puzzle.txt", "utf8"));
+function solveOne(text, seconds) {
+  DEADLINE = Date.now() + seconds * 1000;
+  const p = parse(text);
   const solver = new Solver(p);
   const grid = new Int8Array(p.w * p.h);
-  const res = solver.search(grid) ?? grid;
+  const solved = solver.search(grid);
+  const use = solved ?? grid;
   const lines = [];
   for (let y = 0; y < p.h; y++) {
-    let s = "";
-    for (let x = 0; x < p.w; x++) s += res[y * p.w + x] === FILLED ? "#" : ".";
-    lines.push(s);
+    let row = "";
+    for (let x = 0; x < p.w; x++) row += use[y * p.w + x] === FILLED ? "#" : ".";
+    lines.push(row);
   }
-  writeFileSync("solution.txt", lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
+}
+
+function main() {
+  const envIn = process.env.MAKEFUN_INPUT_DIR;
+  const envOut = process.env.MAKEFUN_OUTPUT_DIR;
+  const jobs = [];
+  if (envIn || envOut || existsSync("/input/puzzle.txt")) {
+    const inDir = envIn ?? "/input";
+    const outDir = envOut ?? "/output";
+    if (existsSync(join(inDir, "puzzle.txt"))) {
+      jobs.push([join(inDir, "puzzle.txt"), join(outDir, "solution.txt")]);
+    } else if (existsSync(inDir)) {
+      for (const name of readdirSync(inDir)) {
+        const sub = join(inDir, name);
+        if (existsSync(join(sub, "puzzle.txt"))) {
+          jobs.push([join(sub, "puzzle.txt"), join(outDir, name, "solution.txt")]);
+        }
+      }
+    }
+  }
+  if (jobs.length === 0 && existsSync("puzzle.txt")) {
+    jobs.push(["puzzle.txt", "solution.txt"]);
+  }
+  for (const [pin, pout] of jobs) {
+    const out = solveOne(readFileSync(pin, "utf8"), 54);
+    mkdirSync(dirname(pout), { recursive: true });
+    writeFileSync(pout, out);
+  }
 }
 
 main();
