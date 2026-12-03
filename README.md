@@ -9,4 +9,4 @@ row/column propagation to a fixed point; probing (each undecided cell tried
 both ways, contradictions ruled out, agreements merged); depth-first search
 over the most constrained line with probing at every node.
 
-Run: `node main.mjs` (Node 22, standard library only).
+Run: `node main.ts` (Node 22, standard library only).
